@@ -1,6 +1,6 @@
 [
   {
-    "userid": 123456789,
-    "token": "这里替换成扫码登录后获取的 token（64 位十六进制字符串）"
+    "userid": "YOUR_USER_ID",
+    "token": "YOUR_KUGOU_TOKEN"
   }
 ]
