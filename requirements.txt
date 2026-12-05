@@ -1,0 +1,3 @@
+-r wps/requirements.txt
+-r tyqh/requirements.txt
+-r unicom/requirements.txt
