@@ -55,35 +55,76 @@ qinglong-scripts/
 
 环境：Linux、Python 3.10+、Node.js 18+、npm，以及青龙自带通知模块。
 
-1. 在青龙终端克隆仓库。标准数据目录通常为 `/ql/data`；原生部署使用自己的 `QL_DATA_DIR`。
+### 青龙面板订阅（推荐）
+
+本仓库可直接作为**公开仓库**订阅。青龙面板 → **订阅管理 → 新建订阅**，按下表填写：
+
+| 字段 | 填写内容 |
+| --- | --- |
+| 名称 | `青龙脚本合集` |
+| 类型 | `公开仓库` |
+| 链接 | `https://github.com/hututu001/qinglong-scripts.git` |
+| 分支 | `main` |
+| 定时类型 / 定时规则 | `crontab` / `0 6 * * *`（面板时区每天 06:00 拉取，可自行调整） |
+| 白名单 | 复制下方正则，只匹配 6 个任务入口 |
+| 黑名单 | 留空 |
+| 依赖文件 | `.`（同步所有符合文件后缀的文件，包括酷狗 API 和依赖清单） |
+| 文件后缀 | `py js sh json txt md ts`（空格分隔，不带点） |
+| 自动添加任务 / 自动删除任务 | 两项均关闭 |
+| 代理 | 能直连 GitHub 就留空；否则只在此填青龙服务器能访问的拉取代理 |
+
+白名单（整行复制）：
+
+```text
+^(wps/WPS\.py|tyqh/tyqh\.py|unicom/联通\.py|kugou/run-(daily|login)\.sh|teleagent/teleagent-keepalive\.js)$
+```
+
+保存后点一次**运行**，在订阅日志确认拉取成功。此配置会保留各项目目录，只更新脚本和配套文件，不自动增删业务任务。订阅的 Cron 只决定**何时拉取仓库**，不决定签到或看护时间。已部署的任务不会自动切换到订阅目录；如果要迁移，修改原任务的命令，不要再建一份同名业务任务。
+
+### 青龙终端拉取命令
+
+也可在青龙运行环境的终端（Docker 部署则在容器内）执行一次。此命令只拉取文件，不会在「订阅管理」里创建定时订阅：
+
+```sh
+ql repo 'https://github.com/hututu001/qinglong-scripts.git' \
+  '^(wps/WPS\.py|tyqh/tyqh\.py|unicom/联通\.py|kugou/run-(daily|login)\.sh|teleagent/teleagent-keepalive\.js)$' \
+  '' '.' 'main' 'py js sh json txt md ts' '' 'false' 'false'
+```
+
+### 首次拉取后：安装依赖并配置任务
+
+1. 订阅和 `ql repo` 都会将脚本放在青龙数据目录下的 `scripts/hututu001_qinglong-scripts_main/`。在青龙运行环境中安装所需依赖；「依赖文件」只同步文件，不会执行 `pip` 或 `npm`。
 
    ```sh
-   cd "${QL_DATA_DIR:-/ql/data}/scripts"
-   git clone https://github.com/hututu001/qinglong-scripts.git
-   cd qinglong-scripts
-   ```
-
-2. 安装需要的项目依赖。全部 Python 项目可一次安装：
-
-   ```sh
+   cd "${QL_DATA_DIR:-/ql/data}/scripts/hututu001_qinglong-scripts_main"
    python3 -m pip install -r requirements.txt
    npm --prefix kugou/api ci --omit=dev --no-audit --no-fund
    ```
 
    也可只安装对应目录的 `requirements.txt`。酷狗的 npm 命令仅在使用酷狗时需要，TeleAgent 无额外 npm 依赖。
 
-3. 按对应项目 README，在青龙环境变量中填写账号资料、创建任务。`.env.example` 仅作占位示例，脚本不会自动读取 `.env`。
+2. 按[项目与定时](#项目与定时)中的说明配置青龙环境变量，然后为需要的项目添加定时任务。下面每行对应一个独立任务，“命令”和 Cron 分开填写。
 
    ```sh
-   task qinglong-scripts/wps/WPS.py
-   task qinglong-scripts/tyqh/tyqh.py
-   task qinglong-scripts/unicom/联通.py
-   task qinglong-scripts/kugou/run-daily.sh
-   task qinglong-scripts/kugou/run-login.sh
-   task qinglong-scripts/teleagent/teleagent-keepalive.js
+   task hututu001_qinglong-scripts_main/wps/WPS.py
+   task hututu001_qinglong-scripts_main/tyqh/tyqh.py
+   task hututu001_qinglong-scripts_main/unicom/联通.py
+   task hututu001_qinglong-scripts_main/kugou/run-daily.sh
+   task hututu001_qinglong-scripts_main/kugou/run-login.sh
+   task hututu001_qinglong-scripts_main/teleagent/teleagent-keepalive.js
    ```
 
-   每行对应一个独立任务。命令中的仓库目录名按实际路径替换。扫码任务手动运行，联通与 TeleAgent 配好账号后再启用。
+   酷狗扫码登录按需在青龙终端执行，不必创建定时任务。联通和 TeleAgent 配好账号后再启用。仓库里的 `.env.example` 仅供参考，脚本不会自动读取 `.env`。
+
+### 不用订阅：手动克隆
+
+```sh
+cd "${QL_DATA_DIR:-/ql/data}/scripts"
+git clone https://github.com/hututu001/qinglong-scripts.git
+cd qinglong-scripts
+```
+
+在克隆目录里用同样的 `pip` / `npm` 命令安装依赖，任务命令中的 `hututu001_qinglong-scripts_main/` 改成 `qinglong-scripts/`。此方式需自行更新仓库，不受面板订阅调度。
 
 ## 网络与通知
 
@@ -93,7 +134,7 @@ qinglong-scripts/
 export HTTP_PROXY="" HTTPS_PROXY="" ALL_PROXY="" http_proxy="" https_proxy="" all_proxy="" WPS_PROXY_API="" UNICOM_PROXY_API="" KUGOU_HTTP_PROXY="" NO_PROXY="*" no_proxy="*"
 ```
 
-这只控制该任务的代理变量，不改变服务器其他服务的网络设置，也不改变系统路由。
+这只控制该任务的代理变量，不改变服务器其他服务的网络设置，也不改变系统路由。订阅页的“代理”只用于拉取仓库；需要 CN 出口的业务任务仍按自己的网络配置运行。
 
 通知使用青龙面板配置的通知渠道。`notify.py` 和 `sendNotify.js` 由青龙提供，本合集不携带个人修改过的通知文件、通知密钥或面板配置。
 
