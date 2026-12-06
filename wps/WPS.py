@@ -876,11 +876,24 @@ class WPSUser:
             if not task_id:
                 continue
 
+            requires_client = event == 'func_exp' and title in {
+                '完成1次PDF转换',
+                '完成1次合并文档',
+            }
+            if requires_client and status != 1:
+                logger.info(
+                    f"{self.log_prefix} 新版任务中心待客户端完成: {title}；"
+                    "请从 WPS Windows 客户端任务中心进入并完成实际操作，完成后才能领取奖励"
+                )
+                continue
+
             logger.info(f"{self.log_prefix} 新版任务中心执行任务: {title} ({event})")
 
             ok = False
             # 浏览类任务仍走 start -> task_info -> task_finish -> reward；本次新增任务主要是 click / func_exp。
-            if event == 'browse' or '浏览' in title:
+            if requires_client:
+                ok = True
+            elif event == 'browse' or '浏览' in title:
                 res = self._pc_task_action(task_id, "task_center.start")
                 if self._task_center_success(res):
                     token = res.get('data', {}).get('task_center', {}).get('token')
