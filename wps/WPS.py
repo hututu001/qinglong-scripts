@@ -310,6 +310,8 @@ class WPSUser:
             "sign_count": 3,      # 签到模块总数 (任务中心/天天福利/小程序)
             "task_total": 0,      # 任务完成总数
             "lottery_total": 0,   # 抽奖总次数
+            "sign_rewards": [],
+            "lottery_rewards": [],
             "score": "未知",
             "status": "❌",
             # 各模块明细
@@ -384,6 +386,10 @@ class WPSUser:
         if data.get('code') == 1000000:
             reward = data['data']['rewards'][0]['reward_name']
             logger.success(f"{self.log_prefix} 签到成功: {reward}")
+            self.result_summary["sign_rewards"].extend(
+                f"WPS任务中心：{item['reward_name']}"
+                for item in data['data']['rewards'] if item.get('reward_name')
+            )
             self.result_summary["modules"]["task_center"]["sign"] = True
             self.result_summary["sign_total"] += 1
             return True
@@ -392,6 +398,9 @@ class WPSUser:
         msg = data.get('msg', '')
         if 'has sign' in msg:
             logger.info(f"{self.log_prefix} 今日已签到")
+            self.result_summary["sign_rewards"].append(
+                "WPS任务中心：今日已签到（本次未返回奖励明细）"
+            )
             self.result_summary["modules"]["task_center"]["sign"] = True
             self.result_summary["sign_total"] += 1
             return True
@@ -564,6 +573,9 @@ class WPSUser:
             if res.get('result') == 'ok':
                 name = res['data']['lottery_v2']['reward_name']
                 logger.success(f"{self.log_prefix} 抽奖获得: {name}")
+                self.result_summary["lottery_rewards"].append(
+                    f"WPS任务中心：{name or '接口未返回奖品名称'}"
+                )
                 if name: success_rewards.append(name)
             else:
                 break
@@ -611,6 +623,8 @@ class WPSUser:
                 reason = data['data']['fragment_collect']['reason']
                 if success:
                     logger.success(f"{self.log_prefix} 天天领福利签到成功: {reason}")
+                    if reason:
+                        self.result_summary["sign_rewards"].append(f"天天领福利：{reason}")
                     self.result_summary["modules"]["fragment"]["sign"] = True
                     self.result_summary["sign_total"] += 1
                     return True
@@ -669,6 +683,9 @@ class WPSUser:
             if res.get('result') == 'ok':
                 name = res['data']['lottery_v2']['reward_name']
                 logger.success(f"{self.log_prefix} 天天领福利抽奖获得: {name}")
+                self.result_summary["lottery_rewards"].append(
+                    f"天天领福利：{name or '接口未返回奖品名称'}"
+                )
                 lottery_count += 1
             else:
                 logger.error(f"{self.log_prefix} 天天领福利抽奖失败: {res.get('msg')}")
@@ -759,6 +776,9 @@ class WPSUser:
             if res.get('result') == 'ok':
                 name = res['data']['lottery']['name']
                 logger.success(f"{self.log_prefix} 办公助手抽奖获得: {name}")
+                self.result_summary["lottery_rewards"].append(
+                    f"办公助手：{name or '接口未返回奖品名称'}"
+                )
                 lottery_count += 1
             else:
                 logger.error(f"{self.log_prefix} 办公助手抽奖失败: {res.get('msg')}")
@@ -965,6 +985,9 @@ class WPSUser:
             if res.get('result') == 'ok':
                 name = res.get('data', {}).get('lottery_v2', {}).get('reward_name', '')
                 logger.success(f"{self.log_prefix} 新版任务中心抽奖获得: {name}")
+                self.result_summary["lottery_rewards"].append(
+                    f"WPS新版任务中心：{name or '接口未返回奖品名称'}"
+                )
                 lottery_count += 1
             else:
                 logger.info(f"{self.log_prefix} 新版任务中心抽奖结束: {res.get('msg')}")
@@ -1226,6 +1249,20 @@ def print_summary_table(results):
         detail += f"\n  - 办公助手: {at.get('task',0)}任务 | {at.get('lottery',0)}抽奖"
         detail += f"\n  - WPS新版任务中心: {pc.get('task',0)}任务 | {pc.get('lottery',0)}抽奖"
         detail += f"\n  - 小程序: {'✅签到' if ap.get('sign') else '❌签到'}"
+        sign_rewards = r.get('sign_rewards', [])
+        sign_detail = '；'.join(sign_rewards) if sign_rewards else (
+            '本次未返回奖励明细' if r['sign_total'] else '本次无成功签到'
+        )
+        detail += f"\n  - 签到奖励: {sign_detail}"
+        reward_counts = {}
+        for reward in r.get('lottery_rewards', []):
+            reward_counts[reward] = reward_counts.get(reward, 0) + 1
+        lottery_detail = '；'.join(
+            f"{reward} × {count}" for reward, count in reward_counts.items()
+        ) if reward_counts else (
+            '本次未返回奖品明细' if r['lottery_total'] else '本次未抽奖'
+        )
+        detail += f"\n  - 抽奖明细: {lottery_detail}"
         detail_lines.append(detail)
         
     print("="*80)
